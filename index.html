@@ -83,10 +83,34 @@ function backArt(){const c=mk(1024,1024),x=c.getContext("2d"),h=hue();x.fillStyl
 function innerArt(){const c=mk(2048,1024),x=c.getContext("2d"),h=hue();
   let g=x.createLinearGradient(0,0,2048,0);g.addColorStop(0,`hsl(${(h+30)%360},40%,22%)`);g.addColorStop(1,`hsl(${h},50%,30%)`);
   x.fillStyle=g;x.fillRect(0,0,2048,1024);x.strokeStyle="rgba(0,0,0,.35)";x.lineWidth=4;x.beginPath();x.moveTo(1024,0);x.lineTo(1024,1024);x.stroke();return c}
-function discArt(){const c=mk(1024,1024),x=c.getContext("2d"),h=hue();x.fillStyle="#0c0c0c";x.fillRect(0,0,1024,1024);
-  for(let r=175;r<508;r+=2.5){x.strokeStyle=`rgba(255,255,255,${.02+.05*((r*7)%5)/5})`;x.beginPath();x.arc(512,512,r,0,7);x.stroke()}
+const VC={black:["#0f0f0f","negro"],white:["#f2f2ee","blanco"],red:["#c0222b","rojo"],pink:["#f08ab4","rosa"],"baby blue":["#8fc3ef","celeste"],"sky blue":["#8fc3ef","celeste"],blue:["#2f5fbf","azul"],green:["#2e9a5a","verde"],yellow:["#f0d233","amarillo"],orange:["#ee8a2a","naranja"],purple:["#7a3fb0","violeta"],violet:["#7a3fb0","violeta"],gold:["#d4af37","dorado"],silver:["#b8bcc2","plateado"],grey:["#8a8d91","gris"],gray:["#8a8d91","gris"],brown:["#6b4428","marrón"],cream:["#efe3c2","crema"],bone:["#e3dac3","hueso"],aqua:["#2bb3b1","turquesa"],turquoise:["#2bb3b1","turquesa"],teal:["#2bb3b1","turquesa"],magenta:["#c2278f","magenta"],oxblood:["#5b1019","bordó"],smoke:["#55585c","humo"],clear:["#d7e2e6","transparente"],transparent:["#d7e2e6","transparente"],rojo:["#c0222b","rojo"],rosa:["#f08ab4","rosa"],azul:["#2f5fbf","azul"],verde:["#2e9a5a","verde"],amarillo:["#f0d233","amarillo"],naranja:["#ee8a2a","naranja"],blanco:["#f2f2ee","blanco"],negro:["#0f0f0f","negro"]};
+function vinylStyle(rel){
+  const o=" "+(rel.formats||[]).map(f=>(f.text||"")+" "+(f.descriptions||[]).join(" ")).join(" ").toLowerCase()+" ";
+  let t=o.replace(/white label|blank label|test pressing/g,m=>" ".repeat(m.length));const found=[];
+  Object.keys(VC).sort((a,b)=>b.length-a.length).forEach(k=>{const m=new RegExp("\\b"+k+"\\b").exec(t);if(m){found.push({i:m.index,k});t=t.slice(0,m.index)+" ".repeat(k.length)+t.slice(m.index+k.length)}});
+  found.sort((a,b)=>a.i-b.i);
+  const pic=/picture disc/.test(o),trans=/transl|transparent|clear|see.?through/.test(o);
+  if(!found.length&&!pic)return {c1:"#0f0f0f",names:[]};
+  const c1=found[0]?VC[found[0].k][0]:"#0f0f0f",c2=found[1]&&found[1].k!==found[0].k?VC[found[1].k][0]:null;
+  const pat=!c2?null:/splatter|splash|speckle/.test(o)?"splat":/split|half/.test(o)?"split":"marble";
+  const only=found.length&&found.every(f=>f.k==="clear"||f.k==="transparent");
+  return {c1,c2,pat,pic,trans:trans||only,alpha:only?.5:.82,names:found.slice(0,2).map(f=>VC[f.k][1]).filter((n,i,a)=>a.indexOf(n)===i)};
+}
+const lum=h=>{const n=parseInt(h.slice(1),16);return (.2126*(n>>16)+.7152*((n>>8)&255)+.0722*(n&255))/255};
+function discArt(){
+  const v=st.vinyl||{c1:"#0f0f0f"},c=mk(1024,1024),x=c.getContext("2d"),h=hue();
+  let sd=h+7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+  if(v.pic&&st.img.front)x.drawImage(cover(st.img.front,1024,1024),0,0);
+  else{
+    x.fillStyle=v.c1;x.fillRect(0,0,1024,1024);
+    if(v.c2&&v.pat==="split"){x.fillStyle=v.c2;x.fillRect(512,0,512,1024)}
+    else if(v.c2&&v.pat==="splat"){x.fillStyle=v.c2;for(let i=0;i<300;i++){x.beginPath();x.arc(rnd()*1024,rnd()*1024,2+rnd()*10,0,7);x.fill()}}
+    else if(v.c2){for(let i=0;i<18;i++){const px=rnd()*1024,py=rnd()*1024,r=90+rnd()*170,g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,v.c2+"d8");g.addColorStop(1,v.c2+"00");x.fillStyle=g;x.fillRect(0,0,1024,1024)}}
+  }
+  const gc=lum(v.c1)>.5?"0,0,0":"255,255,255",ga=lum(v.c1)>.5?.5:1;
+  for(let r=175;r<508;r+=2.5){x.strokeStyle=`rgba(${gc},${(.02+.05*((r*7)%5)/5)*ga})`;x.beginPath();x.arc(512,512,r,0,7);x.stroke()}
   const sh=x.createConicGradient?x.createConicGradient(0,512,512):null;
-  if(sh){sh.addColorStop(0,"rgba(255,255,255,0)");sh.addColorStop(.08,"rgba(255,255,255,.16)");sh.addColorStop(.16,"rgba(255,255,255,0)");sh.addColorStop(.5,"rgba(255,255,255,0)");sh.addColorStop(.58,"rgba(255,255,255,.16)");sh.addColorStop(.66,"rgba(255,255,255,0)");
+  if(sh){sh.addColorStop(0,"rgba(255,255,255,0)");sh.addColorStop(.08,"rgba(255,255,255,.18)");sh.addColorStop(.16,"rgba(255,255,255,0)");sh.addColorStop(.5,"rgba(255,255,255,0)");sh.addColorStop(.58,"rgba(255,255,255,.18)");sh.addColorStop(.66,"rgba(255,255,255,0)");
     x.fillStyle=sh;x.beginPath();x.arc(512,512,508,0,7);x.arc(512,512,170,0,7,true);x.fill("evenodd")}
   x.save();x.beginPath();x.arc(512,512,168,0,7);x.clip();
   if(st.img.label)x.drawImage(cover(st.img.label,340,340),342,342);
@@ -116,6 +140,7 @@ function refresh(){
   mFront.map=tex(f);mBack.map=tex(b);
   const ti=tex(i),r=ti.clone(),l=ti.clone();r.needsUpdate=l.needsUpdate=true;
   l.repeat.set(.5,1);r.repeat.set(.5,1);r.offset.set(.5,0);mInL.map=l;mInR.map=r;mCap.map=tex(discArt());
+  const v=st.vinyl||{c1:"#0f0f0f"};mSide.color.set(v.pic?"#0a0a0a":v.c1);[mSide,mCap].forEach(m=>{m.transparent=!!v.trans;m.opacity=v.trans?v.alpha:1;m.depthWrite=!v.trans});
   [mFront,mBack,mInL,mInR,mCap].forEach(m=>m.needsUpdate=true);
   $("ttl").textContent=st.album;$("sub").textContent=st.artist;
 }
@@ -169,9 +194,9 @@ async function loadRelease(id){
     $("tgt").hidden=false;
     $("thumbs").innerHTML=ims.map((i,n)=>`<img data-n="${n}" src="${prox(i.uri150||i.uri)}" alt="Imagen ${n+1} de la edición">`).join("");
     $("thumbs").onclick=e=>{const n=e.target.dataset&&e.target.dataset.n;if(n!=null)setImg(target,prox(ims[n].uri))};
-    st.img={};const sq=ims.filter(i=>i.width/i.height<1.3&&i.width/i.height>.75),wide=ims.find(i=>i.width/i.height>1.6);
+    st.img={};st.vinyl=vinylStyle(rel);const sq=ims.filter(i=>i.width/i.height<1.3&&i.width/i.height>.75),wide=ims.find(i=>i.width/i.height>1.6);
     if(sq[0])setImg("front",prox(sq[0].uri));if(sq[1])setImg("back",prox(sq[1].uri));if(wide)setImg("inner",prox(wide.uri));
-    status("Edición cargada. Tocá una imagen de abajo para reasignarla.");refresh();
+    const vn=st.vinyl.names.length||st.vinyl.pic?"Vinilo "+(st.vinyl.pic?"picture disc":st.vinyl.names.join(" y ")+(st.vinyl.trans&&st.vinyl.names[0]!=="transparente"?" translúcido":""))+". ":"";status(vn+"Edición cargada. Tocá una imagen de abajo para reasignarla.");refresh();
   }catch(e){status("Error con Discogs: "+e.message)}
 }
 $("ed").addEventListener("change",e=>loadRelease(e.target.value));
@@ -202,7 +227,7 @@ async function poll(){
   playing=d.is_playing;$("bPlay").textContent=playing?"Pausar":"Reproducir";
   if(playing&&!out){out=true;$("bDisc").setAttribute("aria-pressed","true")}
   const it=d.item;$("cov").src=it.album.images[0]?it.album.images[0].url:"";
-  if(it.album.id!==curAlbum){curAlbum=it.album.id;st.artist=it.artists[0].name;st.album=it.album.name;st.img={};refresh();loadDiscogs()}
+  if(it.album.id!==curAlbum){curAlbum=it.album.id;st.artist=it.artists[0].name;st.album=it.album.name;st.img={};st.vinyl=null;refresh();loadDiscogs()}
 }
 function webPlayer(){
   window.onSpotifyWebPlaybackSDKReady=()=>{
