@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vinilo 3D · Spotify + Discogs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#e6e2da;--fg:#241d18;--mute:#6d625a;--panel:#f3f0ea;--line:#cfc8bc;--acc:#b86a0c;--accfg:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#1e1712;--fg:#efe6d6;--mute:#a39686;--panel:#2a2019;--line:#43362b;--acc:#e8a33d;--accfg:#1e1712;color-scheme:dark}}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 18px 0;display:flex;gap:12px;align-items:center}
+#cov{width:52px;height:52px;border-radius:6px;background:var(--panel);object-fit:cover;flex:none}
+h1{margin:0;font-size:clamp(20px,3.6vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+#sub{margin:2px 0 0;color:var(--mute)}
+#stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab}
+canvas{display:block;width:100%;height:100%}
+#status{position:absolute;left:18px;bottom:8px;color:var(--mute);font-size:13px;pointer-events:none}
+.bar{background:var(--panel);border-top:1px solid var(--line);padding:10px 18px;display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;border:1px solid var(--line);background:transparent;color:var(--fg);padding:6px 13px;border-radius:999px;cursor:pointer}
+select{border-radius:8px;max-width:100%;background:var(--bg)}
+button:hover{border-color:var(--acc)}
+button[aria-pressed="true"],button.main{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#thumbs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+#thumbs img{height:64px;width:64px;object-fit:cover;border-radius:4px;border:2px solid transparent;cursor:pointer;flex:none}
+#thumbs img:hover{border-color:var(--acc)}
+label.r{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <img id="cov" alt="">
+  <div><h1 id="ttl">Vinilo 3D</h1><p id="sub">Conectá Spotify y poné un disco.</p></div>
+</header>
+<div id="stage"><canvas id="c"></canvas><div id="status"></div></div>
+<div class="bar">
+  <div class="row">
+    <button id="bLogin" class="main">Conectar Spotify</button>
+    <button id="bPrev" hidden>Anterior</button>
+    <button id="bPlay" hidden>Reproducir</button>
+    <button id="bNext" hidden>Siguiente</button>
+    <button id="bWeb" hidden>Reproducir en esta pestaña</button>
+    <span style="flex:1"></span>
+    <button id="bOpen" aria-pressed="false">Abrir funda</button>
+    <button id="bDisc" aria-pressed="false">Sacar disco</button>
+    <button id="bAuto" aria-pressed="true">Giro automático</button>
+    <button id="bReset">Restablecer vista</button>
+  </div>
+  <div class="row"><select id="ed" aria-label="Edición de Discogs" hidden></select></div>
+  <div class="row" id="tgt" hidden>
+    <span>Al tocar una imagen, usarla como:</span>
+    <label class="r"><input type="radio" name="t" value="front" checked>Tapa</label>
+    <label class="r"><input type="radio" name="t" value="back">Contratapa</label>
+    <label class="r"><input type="radio" name="t" value="inner">Interior</label>
+    <label class="r"><input type="radio" name="t" value="label">Etiqueta</label>
+  </div>
+  <div id="thumbs"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if(location.hostname==="localhost")location.replace(location.href.replace("localhost","127.0.0.1"));
+const T=THREE,H=1.55,$=id=>document.getElementById(id);
+const st={artist:"Artista",album:"Álbum",img:{}};
+const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c};
+const tex=c=>{const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t};
+const hue=()=>{let h=0;for(const ch of st.album+st.artist)h=(h*31+ch.charCodeAt(0))%360;return h};
+function cover(img,w,h){const c=mk(w,h),x=c.getContext("2d"),s=Math.max(w/img.width,h/img.height);
+  x.drawImage(img,(w-img.width*s)/2,(h-img.height*s)/2,img.width*s,img.height*s);return c}
+function wrap(x,t,px,py,mw,lh){const w=t.split(" ");let l="";for(const a of w){const n=l?l+" "+a:a;if(x.measureText(n).width>mw&&l){x.fillText(l,px,py);py+=lh;l=a}else l=n}x.fillText(l,px,py)}
+function frontArt(){const c=mk(1024,1024),x=c.getContext("2d"),h=hue();
+  let g=x.createLinearGradient(0,0,1024,1024);g.addColorStop(0,`hsl(${h},55%,34%)`);g.addColorStop(1,`hsl(${(h+50)%360},60%,12%)`);
+  x.fillStyle=g;x.fillRect(0,0,1024,1024);x.strokeStyle="rgba(255,255,255,.14)";x.lineWidth=3;
+  for(let r=120;r<700;r+=55){x.beginPath();x.arc(700,330,r,0,7);x.stroke()}
+  x.fillStyle="#fff";x.font="800 110px 'Bricolage Grotesque',sans-serif";wrap(x,st.album,70,740,880,120);
+  x.font="600 54px 'Bricolage Grotesque',sans-serif";x.fillStyle="rgba(255,255,255,.8)";x.fillText(st.artist,70,940);return c}
+function backArt(){const c=mk(1024,1024),x=c.getContext("2d"),h=hue();x.fillStyle=`hsl(${h},25%,14%)`;x.fillRect(0,0,1024,1024);
+  x.fillStyle=`hsl(${h},60%,65%)`;x.font="800 64px 'Bricolage Grotesque',sans-serif";wrap(x,st.album,70,130,880,72);
+  x.fillStyle="rgba(255,255,255,.6)";x.font="500 34px 'Bricolage Grotesque',sans-serif";x.fillText(st.artist,70,230);return c}
+function innerArt(){const c=mk(2048,1024),x=c.getContext("2d"),h=hue();
+  let g=x.createLinearGradient(0,0,2048,0);g.addColorStop(0,`hsl(${(h+30)%360},40%,22%)`);g.addColorStop(1,`hsl(${h},50%,30%)`);
+  x.fillStyle=g;x.fillRect(0,0,2048,1024);x.strokeStyle="rgba(0,0,0,.35)";x.lineWidth=4;x.beginPath();x.moveTo(1024,0);x.lineTo(1024,1024);x.stroke();return c}
+const VC={black:["#0f0f0f","negro"],white:["#f2f2ee","blanco"],red:["#c0222b","rojo"],pink:["#f08ab4","rosa"],"baby blue":["#8fc3ef","celeste"],"sky blue":["#8fc3ef","celeste"],blue:["#2f5fbf","azul"],green:["#2e9a5a","verde"],yellow:["#f0d233","amarillo"],orange:["#ee8a2a","naranja"],purple:["#7a3fb0","violeta"],violet:["#7a3fb0","violeta"],gold:["#d4af37","dorado"],silver:["#b8bcc2","plateado"],grey:["#8a8d91","gris"],gray:["#8a8d91","gris"],brown:["#6b4428","marrón"],cream:["#efe3c2","crema"],bone:["#e3dac3","hueso"],aqua:["#2bb3b1","turquesa"],turquoise:["#2bb3b1","turquesa"],teal:["#2bb3b1","turquesa"],magenta:["#c2278f","magenta"],oxblood:["#5b1019","bordó"],smoke:["#55585c","humo"],clear:["#d7e2e6","transparente"],transparent:["#d7e2e6","transparente"],rojo:["#c0222b","rojo"],rosa:["#f08ab4","rosa"],azul:["#2f5fbf","azul"],verde:["#2e9a5a","verde"],amarillo:["#f0d233","amarillo"],naranja:["#ee8a2a","naranja"],blanco:["#f2f2ee","blanco"],negro:["#0f0f0f","negro"]};
+function vinylStyle(rel){
+  const o=" "+(rel.formats||[]).map(f=>(f.text||"")+" "+(f.descriptions||[]).join(" ")).join(" ").toLowerCase()+" ";
+  let t=o.replace(/white label|blank label|test pressing/g,m=>" ".repeat(m.length));const found=[];
+  Object.keys(VC).sort((a,b)=>b.length-a.length).forEach(k=>{const m=new RegExp("\\b"+k+"\\b").exec(t);if(m){found.push({i:m.index,k});t=t.slice(0,m.index)+" ".repeat(k.length)+t.slice(m.index+k.length)}});
+  found.sort((a,b)=>a.i-b.i);
+  const pic=/picture disc/.test(o),trans=/transl|transparent|clear|see.?through/.test(o);
+  if(!found.length&&!pic)return {c1:"#0f0f0f",names:[]};
+  const c1=found[0]?VC[found[0].k][0]:"#0f0f0f",c2=found[1]&&found[1].k!==found[0].k?VC[found[1].k][0]:null;
+  const pat=!c2?null:/splatter|splash|speckle/.test(o)?"splat":/split|half/.test(o)?"split":"marble";
+  const only=found.length&&found.every(f=>f.k==="clear"||f.k==="transparent");
+  return {c1,c2,pat,pic,trans:trans||only,alpha:only?.5:.82,names:found.slice(0,2).map(f=>VC[f.k][1]).filter((n,i,a)=>a.indexOf(n)===i)};
+}
+const lum=h=>{const n=parseInt(h.slice(1),16);return (.2126*(n>>16)+.7152*((n>>8)&255)+.0722*(n&255))/255};
+function discArt(){
+  const v=st.vinyl||{c1:"#0f0f0f"},c=mk(1024,1024),x=c.getContext("2d"),h=hue();
+  let sd=h+7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+  if(v.pic&&st.img.front)x.drawImage(cover(st.img.front,1024,1024),0,0);
+  else{
+    x.fillStyle=v.c1;x.fillRect(0,0,1024,1024);
+    if(v.c2&&v.pat==="split"){x.fillStyle=v.c2;x.fillRect(512,0,512,1024)}
+    else if(v.c2&&v.pat==="splat"){x.fillStyle=v.c2;for(let i=0;i<300;i++){x.beginPath();x.arc(rnd()*1024,rnd()*1024,2+rnd()*10,0,7);x.fill()}}
+    else if(v.c2){for(let i=0;i<18;i++){const px=rnd()*1024,py=rnd()*1024,r=90+rnd()*170,g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,v.c2+"d8");g.addColorStop(1,v.c2+"00");x.fillStyle=g;x.fillRect(0,0,1024,1024)}}
+  }
+  const gc=lum(v.c1)>.5?"0,0,0":"255,255,255",ga=lum(v.c1)>.5?.5:1;
+  for(let r=175;r<508;r+=2.5){x.strokeStyle=`rgba(${gc},${(.02+.05*((r*7)%5)/5)*ga})`;x.beginPath();x.arc(512,512,r,0,7);x.stroke()}
+  const sh=x.createConicGradient?x.createConicGradient(0,512,512):null;
+  if(sh){sh.addColorStop(0,"rgba(255,255,255,0)");sh.addColorStop(.08,"rgba(255,255,255,.18)");sh.addColorStop(.16,"rgba(255,255,255,0)");sh.addColorStop(.5,"rgba(255,255,255,0)");sh.addColorStop(.58,"rgba(255,255,255,.18)");sh.addColorStop(.66,"rgba(255,255,255,0)");
+    x.fillStyle=sh;x.beginPath();x.arc(512,512,508,0,7);x.arc(512,512,170,0,7,true);x.fill("evenodd")}
+  x.save();x.beginPath();x.arc(512,512,168,0,7);x.clip();
+  if(st.img.label)x.drawImage(cover(st.img.label,340,340),342,342);
+  else{x.fillStyle=`hsl(${(h+180)%360},55%,50%)`;x.fillRect(340,340,340,340);x.fillStyle="rgba(0,0,0,.65)";x.font="700 26px 'Bricolage Grotesque',sans-serif";x.textAlign="center";x.fillText(st.album.slice(0,18),512,440);x.font="500 22px 'Bricolage Grotesque',sans-serif";x.fillText(st.artist.slice(0,20),512,480);x.fillText("33 ⅓ RPM",512,590)}
+  x.restore();x.fillStyle="#0c0c0c";x.beginPath();x.arc(512,512,9,0,7);x.fill();return c}
+
+const stage=$("stage"),ren=new T.WebGLRenderer({canvas:$("c"),antialias:true,alpha:true});
+ren.outputEncoding=T.sRGBEncoding;ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,100);
+scene.add(new T.AmbientLight(0xffffff,.75));
+const sun=new T.DirectionalLight(0xffffff,.9);sun.position.set(3,5,7);scene.add(sun);
+const bk=new T.DirectionalLight(0xffffff,.4);bk.position.set(-3,-2,-6);scene.add(bk);
+const root=new T.Group(),spread=new T.Group();root.add(spread);scene.add(root);
+const edge=new T.MeshStandardMaterial({color:0x1b1815,roughness:.9});
+const M=()=>new T.MeshStandardMaterial({roughness:.65}),mFront=M(),mBack=M(),mInR=M(),mInL=M();
+spread.add(new T.Mesh(new T.BoxGeometry(2*H,2*H,.06),[edge,edge,edge,edge,mInR,mBack]));
+const flap=new T.Group();flap.position.set(-H,0,.034);spread.add(flap);
+const pl=new T.PlaneGeometry(2*H,2*H);
+const fOut=new T.Mesh(pl,mFront);fOut.position.set(H,0,.002);flap.add(fOut);
+const fIn=new T.Mesh(pl,mInL);fIn.position.set(H,0,-.002);fIn.rotation.y=Math.PI;flap.add(fIn);
+const mSide=new T.MeshStandardMaterial({color:0x0a0a0a,roughness:.4}),mCap=new T.MeshStandardMaterial({roughness:.35,metalness:.15});
+const disc=new T.Group(),body=new T.Mesh(new T.CylinderGeometry(H-.05,H-.05,.02,96),[mSide,mCap,mCap]);body.rotation.x=Math.PI/2;disc.add(body);spread.add(disc);
+
+function refresh(){
+  [mFront,mBack,mInL,mInR,mCap].forEach(m=>m.map&&m.map.dispose());
+  const f=st.img.front?cover(st.img.front,1024,1024):frontArt(),b=st.img.back?cover(st.img.back,1024,1024):backArt(),i=st.img.inner?cover(st.img.inner,2048,1024):innerArt();
+  mFront.map=tex(f);mBack.map=tex(b);
+  const ti=tex(i),r=ti.clone(),l=ti.clone();r.needsUpdate=l.needsUpdate=true;
+  l.repeat.set(.5,1);r.repeat.set(.5,1);r.offset.set(.5,0);mInL.map=l;mInR.map=r;mCap.map=tex(discArt());
+  const v=st.vinyl||{c1:"#0f0f0f"};mSide.color.set(v.pic?"#0a0a0a":v.c1);[mSide,mCap].forEach(m=>{m.transparent=!!v.trans;m.opacity=v.trans?v.alpha:1;m.depthWrite=!v.trans});
+  [mFront,mBack,mInL,mInR,mCap].forEach(m=>m.needsUpdate=true);
+  $("ttl").textContent=st.album;$("sub").textContent=st.artist;
+}
+
+let open=false,out=false,auto=true,zoom=1,vy=0,dragging=false,playing=false;
+function fit(){const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();placeCam()}
+function placeCam(){const need=Math.max(8.2,7.6/cam.aspect);cam.position.set(0,0,Math.max(9,need/(2*Math.tan(T.MathUtils.degToRad(19))))/1.35*zoom);cam.lookAt(0,0,0)}
+new ResizeObserver(fit).observe(stage);
+let px=0,py=0;
+stage.addEventListener("pointerdown",e=>{dragging=true;px=e.clientX;py=e.clientY;stage.setPointerCapture(e.pointerId)});
+stage.addEventListener("pointermove",e=>{if(!dragging)return;const dx=e.clientX-px,dy=e.clientY-py;px=e.clientX;py=e.clientY;
+  root.rotation.y+=dx*.01;root.rotation.x=Math.max(-1.2,Math.min(1.2,root.rotation.x+dy*.008));vy=dx*.002});
+["pointerup","pointercancel"].forEach(n=>stage.addEventListener(n,()=>dragging=false));
+stage.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.45,Math.min(1.6,zoom*(1+e.deltaY*.001)));placeCam()},{passive:false});
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function loop(){
+  const tx=(open?H:0)+(out?-.9:0),k=reduce?1:.08;
+  spread.position.x+=(tx-spread.position.x)*k;
+  flap.rotation.y+=((open?-Math.PI:0)-flap.rotation.y)*k;
+  disc.position.x+=((out?1.9:0)-disc.position.x)*k;
+  if(out&&playing&&!reduce)disc.rotation.z-=.025;
+  if(!dragging){if(auto&&!reduce)root.rotation.y+=.004;root.rotation.y+=vy;vy*=.94}
+  ren.render(scene,cam);requestAnimationFrame(loop)}
+const tog=(id,fn)=>$(id).addEventListener("click",()=>$(id).setAttribute("aria-pressed",fn()));
+tog("bOpen",()=>open=!open);tog("bDisc",()=>out=!out);tog("bAuto",()=>auto=!auto);
+$("bReset").addEventListener("click",()=>{root.rotation.set(0,0,0);vy=0;zoom=1;placeCam()});
+const status=t=>$("status").textContent=t||"";
+
+/* ---------- Discogs (a través del servidor local) ---------- */
+async function dg(p){const r=await fetch("/discogs?p="+encodeURIComponent(p));if(!r.ok)throw new Error("Discogs respondió "+r.status);return r.json()}
+const prox=u=>"/img?u="+encodeURIComponent(u);
+let target="front",rel=null;
+document.querySelectorAll("input[name=t]").forEach(i=>i.addEventListener("change",()=>target=i.value));
+function setImg(k,url){const im=new Image();im.onload=()=>{st.img[k]=im;refresh()};im.onerror=()=>status("No se pudo cargar esa imagen.");im.src=url}
+async function loadDiscogs(){
+  const clean=s=>s.replace(/[\(\[].*?[\)\]]/g,"").replace(/\s[-–]\s.*$/,"").trim();
+  const q=v=>"/database/search?"+new URLSearchParams({type:"release",artist:clean(st.artist),release_title:clean(st.album),per_page:12,...(v?{format:"Vinyl"}:{})});
+  status("Buscando en Discogs…");$("thumbs").innerHTML="";
+  try{
+    let d=await dg(q(true));if(!d.results.length)d=await dg(q(false));
+    if(!d.results.length){status("No encontré este álbum en Discogs.");$("ed").hidden=true;$("tgt").hidden=true;return}
+    $("ed").innerHTML=d.results.map(r=>`<option value="${r.id}">${r.year||"s/f"} · ${r.country||"?"} · ${(r.format||[]).join(", ")} · ${r.title}</option>`).join("");
+    $("ed").hidden=false;loadRelease(d.results[0].id);
+  }catch(e){status("Error con Discogs: "+e.message)}
+}
+let relTok=0;
+const isSq=r=>r>.8&&r<1.25;
+const loadImg=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
+function labelScore(im){
+  const c=mk(64,64),x=c.getContext("2d");x.drawImage(im,0,0,64,64);const d=x.getImageData(0,0,64,64).data;
+  const px=(u,v)=>{const X=Math.round((u+1)*31.5),Y=Math.round((v+1)*31.5),i=(Y*64+X)*4;return [d[i],d[i+1],d[i+2]]};
+  const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
+  const cs=[[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]].map(p=>px(p[0],p[1]));
+  const m=[0,1,2].map(k=>cs.reduce((t,p)=>t+p[k],0)/4);
+  if(Math.max(...cs.map(p=>dist(p,m)))>35)return 0;
+  let diff=0;for(let a=0;a<8;a++){const t=a*Math.PI/4;diff+=dist(px(Math.cos(t)*.6,Math.sin(t)*.6),m)}
+  return diff/8}
+const comp=(p,q)=>{const c=mk(2048,1024),x=c.getContext("2d");x.drawImage(cover(p,1024,1024),0,0);x.drawImage(cover(q,1024,1024),1024,0);return c};
+async function loadRelease(id){
+  const my=++relTok;status("Cargando imágenes de la edición…");
+  try{
+    rel=await dg("/releases/"+id);if(my!==relTok)return;
+    const ims=(rel.images||[]).filter(i=>i.uri&&i.width&&i.height);
+    if(!ims.length){status("Esta edición no tiene imágenes. Probá con otra.");$("tgt").hidden=true;$("thumbs").innerHTML="";return}
+    $("tgt").hidden=false;
+    $("thumbs").innerHTML=ims.map((i,n)=>`<img data-n="${n}" src="${prox(i.uri150||i.uri)}" alt="Imagen ${n+1} de la edición">`).join("");
+    $("thumbs").onclick=e=>{const n=e.target.dataset&&e.target.dataset.n;if(n!=null)setImg(target,prox(ims[n].uri))};
+    st.img={};st.vinyl=vinylStyle(rel);refresh();
+    const gate=/gatefold/i.test(JSON.stringify(rel.formats||[]));
+    status("Analizando las imágenes…");
+    const th=await Promise.all(ims.map(i=>loadImg(prox(i.uri150||i.uri))));if(my!==relTok)return;
+    const r=ims.map(i=>i.width/i.height),sq=r.map(isSq);
+    let li=-1,best=40;th.forEach((im,n)=>{if(im&&sq[n]&&n>0){const sc=labelScore(im);if(sc>best){best=sc;li=n}}});
+    const used=new Set(li>=0?[li]:[]);
+    const take=()=>{const n=ims.findIndex((_,k)=>sq[k]&&!used.has(k));if(n>=0)used.add(n);return n};
+    const pf=ims.findIndex((i,k)=>i.type==="primary"&&sq[k]&&k!==li);if(pf>=0)used.add(pf);
+    const fi=pf>=0?pf:take(),bi=take();
+    let wi=-1,wr=1.6;r.forEach((x,k)=>{if(x>wr){wr=x;wi=k}});
+    const L=n=>loadImg(prox(ims[n].uri)),jobs=[],got=[],miss=[];
+    const put=(k,n,name)=>{if(n>=0){got.push(name);jobs.push(L(n).then(im=>{if(im)st.img[k]=im}))}else miss.push(name)};
+    put("front",fi,"tapa");put("back",bi,"contratapa");put("label",li,"etiqueta");
+    if(wi>=0)put("inner",wi,"interior");
+    else if(gate){const p=take(),q=take();if(p>=0&&q>=0){got.push("interior");jobs.push(Promise.all([L(p),L(q)]).then(([x,y])=>{if(x&&y)st.img.inner=comp(x,y)}))}else miss.push("interior")}
+    else miss.push("interior");
+    await Promise.all(jobs);if(my!==relTok)return;refresh();
+    const vn=st.vinyl.names.length||st.vinyl.pic?"Vinilo "+(st.vinyl.pic?"picture disc":st.vinyl.names.join(" y ")+(st.vinyl.trans&&st.vinyl.names[0]!=="transparente"?" translúcido":""))+". ":"";
+    status(vn+(gate?"Funda gatefold. ":"")+"Asignadas: "+(got.join(", ")||"ninguna")+"."+(miss.length?" Sin identificar: "+miss.join(", ")+".":"")+" Podés corregir tocando una miniatura.");
+  }catch(e){status("Error con Discogs: "+e.message)}
+}
+$("ed").addEventListener("change",e=>loadRelease(e.target.value));
+
+/* ---------- Spotify (PKCE, sin secreto en el navegador) ---------- */
+const RED=location.origin+"/",SC="user-read-playback-state user-modify-playback-state user-read-currently-playing streaming";
+let CID="";
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function login(){
+  const v=b64(crypto.getRandomValues(new Uint8Array(48)));sessionStorage.setItem("v",v);
+  const ch=b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)));
+  location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:CID,response_type:"code",redirect_uri:RED,scope:SC,code_challenge_method:"S256",code_challenge:ch});
+}
+async function tokenReq(body){
+  const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:CID,...body})});
+  const d=await r.json();if(!d.access_token)return null;
+  localStorage.setItem("sp",JSON.stringify({a:d.access_token,r:d.refresh_token||JSON.parse(localStorage.getItem("sp")||"{}").r,e:Date.now()+d.expires_in*1000-30000}));return d.access_token}
+async function getToken(){
+  const s=JSON.parse(localStorage.getItem("sp")||"null");if(!s)return null;
+  if(Date.now()<s.e)return s.a;
+  return tokenReq({grant_type:"refresh_token",refresh_token:s.r})}
+const api=async(p,m="GET")=>{const t=await getToken();if(!t)return null;return fetch("https://api.spotify.com/v1"+p,{method:m,headers:{Authorization:"Bearer "+t}})};
+let curAlbum=null;
+async function poll(){
+  const r=await api("/me/player/currently-playing");if(!r)return;
+  if(r.status===204||r.status===202){playing=false;$("bPlay").textContent="Reproducir";return}
+  if(!r.ok)return;const d=await r.json();if(!d.item||d.currently_playing_type!=="track")return;
+  playing=d.is_playing;$("bPlay").textContent=playing?"Pausar":"Reproducir";
+  if(playing&&!out){out=true;$("bDisc").setAttribute("aria-pressed","true")}
+  const it=d.item;$("cov").src=it.album.images[0]?it.album.images[0].url:"";
+  if(it.album.id!==curAlbum){curAlbum=it.album.id;st.artist=it.artists[0].name;st.album=it.album.name;st.img={};st.vinyl=null;refresh();loadDiscogs()}
+}
+function webPlayer(){
+  window.onSpotifyWebPlaybackSDKReady=()=>{
+    const p=new Spotify.Player({name:"Vinilo 3D",getOAuthToken:async cb=>cb(await getToken()),volume:.7});
+    p.addListener("ready",async({device_id})=>{const t=await getToken();
+      await fetch("https://api.spotify.com/v1/me/player",{method:"PUT",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({device_ids:[device_id],play:true})});status("Esta pestaña es ahora un reproductor de Spotify.")});
+    p.addListener("authentication_error",()=>status("Spotify rechazó la sesión. Reconectá."));
+    p.addListener("account_error",()=>status("El reproductor web requiere Spotify Premium."));
+    p.connect()};
+  const s=document.createElement("script");s.src="https://sdk.scdn.co/spotify-player.js";document.head.appendChild(s)}
+function showControls(){["bPrev","bPlay","bNext","bWeb"].forEach(i=>$(i).hidden=false);$("bLogin").hidden=true;poll();setInterval(poll,4000)}
+$("bLogin").addEventListener("click",login);
+$("bPlay").addEventListener("click",async()=>{await api("/me/player/"+(playing?"pause":"play"),"PUT");setTimeout(poll,500)});
+$("bNext").addEventListener("click",async()=>{await api("/me/player/next","POST");setTimeout(poll,800)});
+$("bPrev").addEventListener("click",async()=>{await api("/me/player/previous","POST");setTimeout(poll,800)});
+$("bWeb").addEventListener("click",webPlayer);
+
+(async()=>{
+  refresh();fit();loop();
+  const c=await (await fetch("/config")).json();CID=c.clientId;
+  if(!CID)status("Falta SPOTIFY_CLIENT_ID al iniciar el servidor.");else if(!c.hasDiscogs)status("Falta DISCOGS_TOKEN al iniciar el servidor.");
+  const code=new URLSearchParams(location.search).get("code");
+  if(code){history.replaceState({},"",RED);await tokenReq({grant_type:"authorization_code",code,redirect_uri:RED,code_verifier:sessionStorage.getItem("v")})}
+  if(await getToken())showControls();
+})();
+</script>
+</body>
+</html>
