@@ -6,16 +6,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <style>
-:root{--bg:#1a120c;--fg:#f1e4cf;--mute:#b39c82;--panel:#2a1c12;--line:#4a3523;--acc:#f0a63a;--accfg:#1a120c;color-scheme:dark}
+:root{--bg:#1a120c;--fg:#f1e4cf;--mute:#b39c82;--panel:#2a1c12;--line:#4a3523;--acc:#f0a63a;--accfg:#1a120c;--w1:#33200f;--w2:#16100a;--board:#5e3d20;--ow:#f6ecda;--owm:#c4ad90;color-scheme:dark}
 html,body{height:100%;margin:0}
-body{background:radial-gradient(ellipse 55% 45% at 38% 22%,rgba(255,190,100,.22),transparent 70%),repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 2px,transparent 2px 70px),linear-gradient(#2d1f14,#150e08);color:var(--fg);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+body{background:radial-gradient(ellipse 55% 45% at 38% 22%,color-mix(in srgb,var(--acc) 24%,transparent),transparent 70%),repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 2px,transparent 2px 70px),linear-gradient(var(--w1),var(--w2));color:var(--ow);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 header{padding:12px 18px 0;display:flex;gap:12px;align-items:center}
 #cov{width:52px;height:52px;border-radius:6px;background:var(--panel);object-fit:cover;flex:none}
 h1{margin:0;font-size:clamp(20px,3.6vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
-#sub{margin:2px 0 0;color:var(--mute)}
+#sub{margin:2px 0 0;color:var(--owm)}
 #stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab}
 canvas{display:block;width:100%;height:100%}
-#status{position:absolute;left:18px;bottom:8px;color:var(--mute);font-size:13px;pointer-events:none}
+#status{position:absolute;left:18px;bottom:8px;color:var(--owm);font-size:13px;pointer-events:none}
 .bar{background:var(--panel);border-top:1px solid var(--line);padding:10px 18px;display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,select{font:inherit;border:1px solid var(--line);background:transparent;color:var(--fg);padding:6px 13px;border-radius:999px;cursor:pointer}
@@ -36,12 +36,12 @@ label.r{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 #lyBody p{margin:0 0 10px;color:var(--mute)}
 #lyBody p.on{color:var(--acc);font-weight:800}
 @media (max-width:760px){#main{flex-direction:column}#lyFull{width:auto;height:30vh;border-left:0;border-top:1px solid var(--line)}}
-.kick{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
-h1{color:var(--acc);text-shadow:0 0 14px rgba(240,166,58,.5)}
-#stage{background:radial-gradient(ellipse 45% 60% at 50% 45%,rgba(255,200,120,.16),transparent 70%)}
+.kick{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--owm)}
+h1{color:var(--acc);text-shadow:0 0 14px color-mix(in srgb,var(--acc) 50%,transparent)}
+#stage{background:radial-gradient(ellipse 45% 60% at 50% 45%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 70%)}
 #wall{position:absolute;inset:0;overflow:hidden;z-index:0;padding-top:6px}
 #wall::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 38% 55% at 50% 52%,rgba(12,7,3,.6),transparent 78%),radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(0,0,0,.65))}
-.shelf{display:flex;gap:8px;align-items:flex-end;height:calc(var(--t) + 14px);margin-bottom:10px;border-bottom:9px solid #5e3d20;box-shadow:0 7px 10px -5px rgba(0,0,0,.8);background:linear-gradient(rgba(0,0,0,.4),transparent 35%)}
+.shelf{display:flex;gap:8px;align-items:flex-end;height:calc(var(--t) + 14px);margin-bottom:10px;border-bottom:9px solid var(--board);box-shadow:0 7px 10px -5px rgba(0,0,0,.8);background:linear-gradient(rgba(0,0,0,.4),transparent 35%)}
 .sl{flex:none;width:var(--t);height:var(--t);padding:0;border:0;display:block;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),2px 3px 5px rgba(0,0,0,.6)}
 .sl.f{filter:brightness(.55) saturate(.8)}
 .sl.p{cursor:pointer;filter:brightness(1.05);transition:transform .15s;background:#000}
@@ -50,6 +50,10 @@ h1{color:var(--acc);text-shadow:0 0 14px rgba(240,166,58,.5)}
 .sl.p.on{outline:2px solid var(--acc);outline-offset:2px}
 #c{position:relative;z-index:1}
 #status{z-index:2}
+.row[hidden]{display:none}
+.bar,#lyFull{color:var(--fg)}
+label.c{display:inline-flex;gap:6px;align-items:center}
+input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -71,6 +75,15 @@ h1{color:var(--acc);text-shadow:0 0 14px rgba(240,166,58,.5)}
     <button id="bAuto" aria-pressed="false">Vaivén automático</button>
     <button id="bLy" aria-pressed="true">Letra</button>
     <button id="bReset">Restablecer vista</button>
+    <button id="bTheme" aria-pressed="false">Personalizar</button>
+  </div>
+  <div class="row" id="themeP" hidden>
+    <span>Temas:</span>
+    <button data-p="clasica">Clásica</button><button data-p="neon">Neón</button><button data-p="bosque">Bosque</button><button data-p="noche">Medianoche</button>
+    <label class="c">Acento <input type="color" id="cAcc"></label>
+    <label class="c">Madera <input type="color" id="cWood"></label>
+    <label class="c">Paneles <input type="color" id="cPanel"></label>
+    <label class="c">Texto <input type="color" id="cFg"></label>
   </div>
   <div class="row"><select id="ed" aria-label="Edición de Discogs" hidden></select></div>
   <div class="row" id="tgt" hidden>
@@ -158,8 +171,8 @@ const mSide=new T.MeshStandardMaterial({color:0x0a0a0a,roughness:.4}),mCap=new T
 const disc=new T.Group(),body=new T.Mesh(new T.CylinderGeometry(H-.05,H-.05,.02,96),[mSide,mCap,mCap]);body.rotation.x=Math.PI/2;disc.add(body);rig.add(disc);
 
 /* ---------- Tocadiscos ---------- */
-const TX=4.4,CX=-.55,CZ=.25,PX=1.62,PZ=-1.05,PL=2.4,tt=new T.Group();
-rig.add(tt);tt.position.set(TX,-.1,0);tt.rotation.x=.9;tt.updateMatrix();
+const TX=4.4,TZ=-1.8,CX=-.55,CZ=.25,PX=1.62,PZ=-1.05,PL=2.4,tt=new T.Group();
+rig.add(tt);tt.position.set(TX,-.1,TZ);tt.rotation.x=.9;tt.updateMatrix();
 const mWood=new T.MeshStandardMaterial({color:0x4a2d19,roughness:.65}),mMetal=new T.MeshStandardMaterial({color:0x9a9da2,roughness:.3,metalness:.7}),mDark=new T.MeshStandardMaterial({color:0x141414,roughness:.5});
 const ad=(g,m,x,y,z,par)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);(par||tt).add(o);return o};
 ad(new T.BoxGeometry(4.4,.34,3.7),mWood,0,0,0);
@@ -178,11 +191,13 @@ const thFor=r=>{for(let th=-.6;th<1.5;th+=.002)if(tipD(th)<=r)return th;return .
 const TH_OUT=thFor(1.36),TH_IN=thFor(.62),TH_REST=TH_OUT-.3;
 let du=0,spin=0,armYaw=TH_REST,armLift=1,lastT=performance.now();
 const PP=new T.Vector3(CX,.302,CZ).applyMatrix4(tt.matrix),P1=new T.Vector3(3.15,0,0);
-const qI=new T.Quaternion(),qPlat=tt.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2));
+const qI=new T.Quaternion(),NV=new T.Vector3(0,1,0).applyQuaternion(tt.quaternion),PH=PP.clone().addScaledVector(NV,1.7),qPlat=tt.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2));
 const dPos=new T.Vector3(),qP=new T.Quaternion(),qS=new T.Quaternion(),zA=new T.Vector3(0,0,1),ease=t=>t*t*(3-2*t);
 function poseDisc(u){
-  if(u<=.5){dPos.set(0,0,0).lerp(P1,ease(u/.5));qP.copy(qI)}
-  else{const s=ease((u-.5)/.5);dPos.copy(P1).lerp(PP,s);dPos.z+=Math.sin(Math.PI*s)*1.3;qP.copy(qI).slerp(qPlat,s)}}
+  /* 1) sale de la funda en su plano, 2) se eleva y gira sobre el plato, 3) baja siguiendo la normal de la base */
+  if(u<=.4){dPos.set(0,0,0).lerp(P1,ease(u/.4));qP.copy(qI)}
+  else if(u<=.75){const s=ease((u-.4)/.35);dPos.copy(P1).lerp(PH,s);qP.copy(qI).slerp(qPlat,s)}
+  else{const s=ease((u-.75)/.25);dPos.copy(PH).lerp(PP,s);qP.copy(qPlat)}}
 
 function refresh(){
   [mFront,mBack,mInL,mInR,mCap].forEach(m=>m.map&&m.map.dispose());
@@ -414,6 +429,32 @@ stage.addEventListener("pointerup",e=>{
   const el=document.elementsFromPoint(e.clientX,e.clientY).find(n=>n.classList&&n.classList.contains("p"));if(el)el.click()});
 new ResizeObserver(()=>{clearTimeout(wt);wt=setTimeout(renderBin,150)}).observe(stage);
 renderBin();
+
+/* ---------- Personalización de colores ---------- */
+const THEMES={
+  clasica:{acc:"#f0a63a",wood:"#4a2d19",panel:"#2a1c12",fg:"#f1e4cf"},
+  neon:{acc:"#ff3dac",wood:"#241247",panel:"#180b2c",fg:"#f4e9ff"},
+  bosque:{acc:"#9bd16b",wood:"#2f4a36",panel:"#18251c",fg:"#e6efdc"},
+  noche:{acc:"#6fb1ff",wood:"#22314f",panel:"#121a2e",fg:"#e4ecff"}};
+let TH=Object.assign({},THEMES.clasica);
+try{Object.assign(TH,JSON.parse(localStorage.getItem("theme")||"{}"))}catch(e){}
+const hx=(r,g,b)=>"#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("");
+const rgb=c=>{const n=parseInt(c.slice(1),16);return [n>>16,(n>>8)&255,n&255]};
+const mixc=(a,b,t)=>{const p=rgb(a),q=rgb(b);return hx(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t)};
+function applyTheme(){
+  const s=document.documentElement.style,t=TH,set=(k,v)=>s.setProperty(k,v),w1=mixc(t.wood,"#000000",.3),light=lum(w1)>.5;
+  set("--acc",t.acc);set("--accfg",lum(t.acc)>.55?"#111111":"#ffffff");
+  set("--panel",t.panel);set("--fg",t.fg);set("--mute",mixc(t.fg,t.panel,.45));set("--line",mixc(t.panel,t.fg,.18));
+  set("--bg",mixc(t.wood,"#000000",.6));set("--w1",w1);set("--w2",mixc(t.wood,"#000000",.7));set("--board",mixc(t.wood,"#ffffff",.12));
+  set("--ow",light?"#1a1410":"#f6ecda");set("--owm",light?"#4a3f36":"#c4ad90");
+  mWood.color.set(t.wood)}
+const PK={acc:"cAcc",wood:"cWood",panel:"cPanel",fg:"cFg"};
+const syncPickers=()=>Object.keys(PK).forEach(k=>$(PK[k]).value=TH[k]);
+const saveTheme=()=>{try{localStorage.setItem("theme",JSON.stringify(TH))}catch(e){}};
+Object.keys(PK).forEach(k=>$(PK[k]).addEventListener("input",e=>{TH[k]=e.target.value;applyTheme();saveTheme()}));
+document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{TH=Object.assign({},THEMES[b.dataset.p]);syncPickers();applyTheme();saveTheme()}));
+tog("bTheme",()=>($("themeP").hidden=!$("themeP").hidden,!$("themeP").hidden));
+syncPickers();applyTheme();
 
 (async()=>{
   refresh();fit();loop();
