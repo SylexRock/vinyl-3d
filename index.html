@@ -28,6 +28,15 @@ button[aria-pressed="true"],button.main{background:var(--acc);color:var(--accfg)
 #thumbs img{height:64px;width:64px;object-fit:cover;border-radius:4px;border:2px solid transparent;cursor:pointer;flex:none}
 #thumbs img:hover{border-color:var(--acc)}
 label.r{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+#main{flex:1;min-height:0;display:flex}
+#stage{min-width:0}
+#lyFull{width:clamp(260px,30vw,380px);flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#lyFull[hidden]{display:none}
+#lyH{margin:0;padding:12px 16px;font-size:14px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyBody{flex:1;overflow:auto;padding:14px 16px;position:relative;font-size:16px}
+#lyBody p{margin:0 0 10px;color:var(--mute)}
+#lyBody p.on{color:var(--acc);font-weight:800}
+@media (max-width:760px){#main{flex-direction:column}#lyFull{width:auto;height:30vh;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -35,7 +44,7 @@ label.r{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
   <img id="cov" alt="">
   <div><h1 id="ttl">Vinilo 3D</h1><p id="sub">Conectá Spotify y poné un disco.</p></div>
 </header>
-<div id="stage"><canvas id="c"></canvas><div id="status"></div></div>
+<div id="main"><div id="stage"><canvas id="c"></canvas><div id="status"></div></div><aside id="lyFull"><h2 id="lyH">Letra</h2><div id="lyBody"></div></aside></div>
 <div class="bar">
   <div class="row">
     <button id="bLogin" class="main">Conectar Spotify</button>
@@ -47,6 +56,7 @@ label.r{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
     <button id="bOpen" aria-pressed="false">Abrir funda</button>
     <button id="bDisc" aria-pressed="false">Sacar disco</button>
     <button id="bAuto" aria-pressed="true">Giro automático</button>
+    <button id="bLy" aria-pressed="true">Letra</button>
     <button id="bReset">Restablecer vista</button>
   </div>
   <div class="row"><select id="ed" aria-label="Edición de Discogs" hidden></select></div>
@@ -257,7 +267,7 @@ async function poll(){
   if(!r.ok)return;const d=await r.json();if(!d.item||d.currently_playing_type!=="track")return;
   playing=d.is_playing;$("bPlay").textContent=playing?"Pausar":"Reproducir";
   if(playing&&!out){out=true;$("bDisc").setAttribute("aria-pressed","true")}
-  const it=d.item;$("cov").src=it.album.images[0]?it.album.images[0].url:"";
+  const it=d.item;baseP=d.progress_ms||0;baseT=performance.now();if(it.id!==curTrack){curTrack=it.id;loadLyrics(it)}$("cov").src=it.album.images[0]?it.album.images[0].url:"";
   if(it.album.id!==curAlbum){curAlbum=it.album.id;st.artist=it.artists[0].name;st.album=it.album.name;st.img={};st.vinyl=null;refresh();loadDiscogs()}
 }
 function webPlayer(){
@@ -275,6 +285,39 @@ $("bPlay").addEventListener("click",async()=>{await api("/me/player/"+(playing?"
 $("bNext").addEventListener("click",async()=>{await api("/me/player/next","POST");setTimeout(poll,800)});
 $("bPrev").addEventListener("click",async()=>{await api("/me/player/previous","POST");setTimeout(poll,800)});
 $("bWeb").addEventListener("click",webPlayer);
+
+
+/* ---------- Letras (LRCLIB, a través del servidor) ---------- */
+let curTrack=null,baseP=0,baseT=0,LY=null,curLine=-1,lyTitle="";
+function parseLrc(t){const o=[];for(const ln of t.split("\n")){const m=/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/.exec(ln);if(m)o.push({t:(+m[1]*60+ +m[2])*1000,x:m[3]})}return o}
+function renderLy(){
+  const b=$("lyBody");b.textContent="";$("lyH").textContent=lyTitle?"Letra · "+lyTitle:"Letra";
+  const msg=t=>{const p=document.createElement("p");p.textContent=t;b.appendChild(p)};
+  if(!LY)return msg(curTrack?"Buscando letra…":"La letra aparece cuando suena una canción.");
+  if(LY.err)return msg(LY.err);
+  if(LY.none)return msg("No encontré letra para esta canción.");
+  if(LY.inst)return msg("Tema instrumental.");
+  (LY.synced?LY.synced.map(l=>l.x):LY.plain).forEach((x,i)=>{const p=document.createElement("p");p.textContent=x||"♪";p.dataset.i=i;b.appendChild(p)})}
+async function loadLyrics(it){
+  LY=null;curLine=-1;lyTitle=it.name;renderLy();
+  try{
+    const r=await fetch("/lyrics?"+new URLSearchParams({artist:it.artists[0].name,track:it.name,album:it.album.name,duration:Math.round(it.duration_ms/1000)}));
+    const d=await r.json();if(it.id!==curTrack)return;
+    if(d.synced)LY={synced:parseLrc(d.synced)};else if(d.plain)LY={plain:d.plain.split("\n")};else if(d.instrumental)LY={inst:true};
+    else LY=d.error?{err:"El servicio de letras no respondió. Probá de nuevo en un rato."}:{none:true};
+  }catch(e){if(it.id!==curTrack)return;LY={err:"No se pudo consultar las letras. Verificá que server.js esté actualizado en tu hosting."}}
+  renderLy()}
+setInterval(()=>{
+  if(!LY||!LY.synced||!LY.synced.length)return;
+  const pos=baseP+(playing?performance.now()-baseT:0),L=LY.synced;
+  let i=-1;for(let k=0;k<L.length;k++){if(L[k].t<=pos)i=k;else break}
+  if(i===curLine)return;curLine=i;
+  const b=$("lyBody"),old=b.querySelector(".on");if(old)old.classList.remove("on");
+  const p=b.querySelector('[data-i="'+i+'"]');
+  if(p){p.classList.add("on");b.scrollTo({top:p.offsetTop-b.clientHeight/2+p.clientHeight/2,behavior:reduce?"auto":"smooth"})}
+},250);
+tog("bLy",()=>($("lyFull").hidden=!$("lyFull").hidden,!$("lyFull").hidden));
+renderLy();
 
 (async()=>{
   refresh();fit();loop();
