@@ -67,8 +67,8 @@ h1{color:var(--acc);text-shadow:0 0 14px rgba(240,166,58,.5)}
     <button id="bWeb" hidden>Reproducir en esta pestaña</button>
     <span style="flex:1"></span>
     <button id="bOpen" aria-pressed="false">Abrir funda</button>
-    <button id="bDisc" aria-pressed="false">Sacar disco</button>
-    <button id="bAuto" aria-pressed="true">Giro automático</button>
+    <button id="bDisc" aria-pressed="false">Poner en el tocadiscos</button>
+    <button id="bAuto" aria-pressed="false">Vaivén automático</button>
     <button id="bLy" aria-pressed="true">Letra</button>
     <button id="bReset">Restablecer vista</button>
   </div>
@@ -146,7 +146,7 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,100);
 scene.add(new T.AmbientLight(0xffffff,.75));
 const sun=new T.DirectionalLight(0xffe0b0,.95);sun.position.set(3,5,7);scene.add(sun);
 const bk=new T.DirectionalLight(0xffffff,.4);bk.position.set(-3,-2,-6);scene.add(bk);
-const root=new T.Group(),spread=new T.Group();root.add(spread);scene.add(root);
+const root=new T.Group(),rig=new T.Group(),spread=new T.Group();rig.add(spread);root.add(rig);scene.add(root);
 const edge=new T.MeshStandardMaterial({color:0x1b1815,roughness:.9});
 const M=()=>new T.MeshStandardMaterial({roughness:.65}),mFront=M(),mBack=M(),mInR=M(),mInL=M();
 spread.add(new T.Mesh(new T.BoxGeometry(2*H,2*H,.06),[edge,edge,edge,edge,mInR,mBack]));
@@ -155,7 +155,34 @@ const pl=new T.PlaneGeometry(2*H,2*H);
 const fOut=new T.Mesh(pl,mFront);fOut.position.set(H,0,.002);flap.add(fOut);
 const fIn=new T.Mesh(pl,mInL);fIn.position.set(H,0,-.002);fIn.rotation.y=Math.PI;flap.add(fIn);
 const mSide=new T.MeshStandardMaterial({color:0x0a0a0a,roughness:.4}),mCap=new T.MeshStandardMaterial({roughness:.35,metalness:.15});
-const disc=new T.Group(),body=new T.Mesh(new T.CylinderGeometry(H-.05,H-.05,.02,96),[mSide,mCap,mCap]);body.rotation.x=Math.PI/2;disc.add(body);spread.add(disc);
+const disc=new T.Group(),body=new T.Mesh(new T.CylinderGeometry(H-.05,H-.05,.02,96),[mSide,mCap,mCap]);body.rotation.x=Math.PI/2;disc.add(body);rig.add(disc);
+
+/* ---------- Tocadiscos ---------- */
+const TX=4.4,CX=-.55,CZ=.25,PX=1.62,PZ=-1.05,PL=2.4,tt=new T.Group();
+rig.add(tt);tt.position.set(TX,-.1,0);tt.rotation.x=.9;tt.updateMatrix();
+const mWood=new T.MeshStandardMaterial({color:0x4a2d19,roughness:.65}),mMetal=new T.MeshStandardMaterial({color:0x9a9da2,roughness:.3,metalness:.7}),mDark=new T.MeshStandardMaterial({color:0x141414,roughness:.5});
+const ad=(g,m,x,y,z,par)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);(par||tt).add(o);return o};
+ad(new T.BoxGeometry(4.4,.34,3.7),mWood,0,0,0);
+ad(new T.CylinderGeometry(1.5,1.5,.1,64),mMetal,CX,.22,CZ);
+ad(new T.CylinderGeometry(1.44,1.44,.02,64),mDark,CX,.28,CZ);
+ad(new T.CylinderGeometry(.035,.035,.14,16),mMetal,CX,.36,CZ);
+ad(new T.CylinderGeometry(.2,.24,.22,24),mMetal,PX,.28,PZ);
+ad(new T.CylinderGeometry(.07,.07,.22,16),mMetal,PX,.4,PZ);
+const arm=new T.Group(),tilt=new T.Group();arm.position.set(PX,.47,PZ);tt.add(arm);arm.add(tilt);
+ad(new T.CylinderGeometry(.035,.035,PL,12),mMetal,-PL/2,0,0,tilt).rotation.z=Math.PI/2;
+ad(new T.CylinderGeometry(.14,.14,.3,20),mDark,.34,0,0,tilt).rotation.z=Math.PI/2;
+ad(new T.BoxGeometry(.34,.04,.16),mDark,-PL,-.03,0,tilt);
+ad(new T.BoxGeometry(.18,.1,.1),mMetal,-PL,-.1,0,tilt);
+const tipD=th=>Math.hypot(PX-PL*Math.cos(th)-CX,PZ+PL*Math.sin(th)-CZ);
+const thFor=r=>{for(let th=-.6;th<1.5;th+=.002)if(tipD(th)<=r)return th;return .3};
+const TH_OUT=thFor(1.36),TH_IN=thFor(.62),TH_REST=TH_OUT-.3;
+let du=0,spin=0,armYaw=TH_REST,armLift=1,lastT=performance.now();
+const PP=new T.Vector3(CX,.302,CZ).applyMatrix4(tt.matrix),P1=new T.Vector3(3.15,0,0);
+const qI=new T.Quaternion(),qPlat=tt.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2));
+const dPos=new T.Vector3(),qP=new T.Quaternion(),qS=new T.Quaternion(),zA=new T.Vector3(0,0,1),ease=t=>t*t*(3-2*t);
+function poseDisc(u){
+  if(u<=.5){dPos.set(0,0,0).lerp(P1,ease(u/.5));qP.copy(qI)}
+  else{const s=ease((u-.5)/.5);dPos.copy(P1).lerp(PP,s);dPos.z+=Math.sin(Math.PI*s)*1.3;qP.copy(qI).slerp(qPlat,s)}}
 
 function refresh(){
   [mFront,mBack,mInL,mInR,mCap].forEach(m=>m.map&&m.map.dispose());
@@ -168,9 +195,9 @@ function refresh(){
   $("ttl").textContent=st.album;$("sub").textContent=st.artist;
 }
 
-let open=false,out=false,auto=true,zoom=1,vy=0,dragging=false,playing=false;
+let open=false,out=false,auto=false,zoom=1,vy=0,dragging=false,playing=false,trackDur=0;
 function fit(){const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();placeCam()}
-function placeCam(){const need=Math.max(8.2,7.6/cam.aspect);cam.position.set(0,0,Math.max(9,need/(2*Math.tan(T.MathUtils.degToRad(19))))/1.35*zoom);cam.lookAt(0,0,0)}
+let camW=9.2;function placeCam(){const hh=Math.max(camW/cam.aspect,5.6);cam.position.set(0,0,hh/(2*Math.tan(T.MathUtils.degToRad(19)))*zoom);cam.lookAt(0,0,0)}
 new ResizeObserver(fit).observe(stage);
 let px=0,py=0;
 stage.addEventListener("pointerdown",e=>{dragging=true;px=e.clientX;py=e.clientY;stage.setPointerCapture(e.pointerId)});
@@ -180,12 +207,18 @@ stage.addEventListener("pointermove",e=>{if(!dragging)return;const dx=e.clientX-
 stage.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.45,Math.min(1.6,zoom*(1+e.deltaY*.001)));placeCam()},{passive:false});
 const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 function loop(){
-  const tx=(open?H:0)+(out?-.9:0),k=reduce?1:.08;
-  spread.position.x+=(tx-spread.position.x)*k;
+  const now=performance.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;const k=reduce?1:.08;
   flap.rotation.y+=((open?-Math.PI:0)-flap.rotation.y)*k;
-  disc.position.x+=((out?1.9:0)-disc.position.x)*k;
-  if(out&&playing&&!reduce)disc.rotation.z-=.025;
-  if(!dragging){if(auto&&!reduce)root.rotation.y+=.004;root.rotation.y+=vy;vy*=.94}
+  rig.position.x+=(-((open?-4.65:-1.55)+TX+2.2)/2-rig.position.x)*k;
+  camW+=((open?11.8:9.2)-camW)*k;placeCam();
+  const dT=out?1:0;du=reduce?dT:du+Math.sign(dT-du)*Math.min(Math.abs(dT-du),dt*.55);
+  const seated=du>.99;if(seated&&playing&&!reduce)spin+=dt*2.4;
+  poseDisc(du);disc.position.copy(dPos);disc.quaternion.copy(qP).multiply(qS.setFromAxisAngle(zA,-spin));
+  const pos=baseP+(playing?now-baseT:0),pr=trackDur?Math.min(1,pos/trackDur):0;
+  const yt=seated?(playing?TH_OUT+(TH_IN-TH_OUT)*pr:armYaw):TH_REST;
+  armYaw+=(yt-armYaw)*k;armLift+=((seated&&playing?0:1)-armLift)*k;
+  arm.rotation.y=armYaw;tilt.rotation.z=.012-armLift*.16;
+  if(!dragging){if(auto&&!reduce)root.rotation.y+=(Math.sin(now/3500)*.5-root.rotation.y)*.03;root.rotation.y+=vy;vy*=.94}
   ren.render(scene,cam);requestAnimationFrame(loop)}
 const tog=(id,fn)=>$(id).addEventListener("click",()=>$(id).setAttribute("aria-pressed",fn()));
 tog("bOpen",()=>open=!open);tog("bDisc",()=>out=!out);tog("bAuto",()=>auto=!auto);
@@ -280,7 +313,7 @@ async function poll(){
   if(!r.ok)return;const d=await r.json();if(!d.item||d.currently_playing_type!=="track")return;
   playing=d.is_playing;$("bPlay").textContent=playing?"Pausar":"Reproducir";
   if(playing&&!out){out=true;$("bDisc").setAttribute("aria-pressed","true")}
-  const it=d.item;baseP=d.progress_ms||0;baseT=performance.now();if(it.id!==curTrack){curTrack=it.id;loadLyrics(it)}$("cov").src=it.album.images[0]?it.album.images[0].url:"";
+  const it=d.item;baseP=d.progress_ms||0;trackDur=it.duration_ms||0;baseT=performance.now();if(it.id!==curTrack){curTrack=it.id;loadLyrics(it)}$("cov").src=it.album.images[0]?it.album.images[0].url:"";
   if(it.album.id!==curAlbum){curAlbum=it.album.id;viewId=it.album.id;addHist(it);st.artist=it.artists[0].name;st.album=it.album.name;st.img={};st.vinyl=null;refresh();loadDiscogs()}
 }
 function webPlayer(){
