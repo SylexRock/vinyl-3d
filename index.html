@@ -2,14 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vinilo 3D · Spotify + Discogs</title>
+<title>Disquería 3D</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <style>
-:root{--bg:#e6e2da;--fg:#241d18;--mute:#6d625a;--panel:#f3f0ea;--line:#cfc8bc;--acc:#b86a0c;--accfg:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#1e1712;--fg:#efe6d6;--mute:#a39686;--panel:#2a2019;--line:#43362b;--acc:#e8a33d;--accfg:#1e1712;color-scheme:dark}}
+:root{--bg:#1a120c;--fg:#f1e4cf;--mute:#b39c82;--panel:#2a1c12;--line:#4a3523;--acc:#f0a63a;--accfg:#1a120c;color-scheme:dark}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+body{background:radial-gradient(ellipse 55% 45% at 38% 22%,rgba(255,190,100,.22),transparent 70%),repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 2px,transparent 2px 70px),linear-gradient(#2d1f14,#150e08);color:var(--fg);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 header{padding:12px 18px 0;display:flex;gap:12px;align-items:center}
 #cov{width:52px;height:52px;border-radius:6px;background:var(--panel);object-fit:cover;flex:none}
 h1{margin:0;font-size:clamp(20px,3.6vw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
@@ -37,14 +36,27 @@ label.r{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 #lyBody p{margin:0 0 10px;color:var(--mute)}
 #lyBody p.on{color:var(--acc);font-weight:800}
 @media (max-width:760px){#main{flex-direction:column}#lyFull{width:auto;height:30vh;border-left:0;border-top:1px solid var(--line)}}
+.kick{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+h1{color:var(--acc);text-shadow:0 0 14px rgba(240,166,58,.5)}
+#stage{background:radial-gradient(ellipse 45% 60% at 50% 45%,rgba(255,200,120,.16),transparent 70%)}
+#binWrap{flex:none;background:linear-gradient(#3b2717,#22150b);border-top:5px solid #5e3d20;box-shadow:inset 0 10px 18px rgba(0,0,0,.55);padding:4px 18px 0}
+#binLabel{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);padding:4px 0 0}
+#bin{display:flex;align-items:flex-end;height:88px;overflow-x:auto;overflow-y:hidden;padding:12px 0 4px;perspective:700px}
+#binEmpty{color:var(--mute);font-size:13px;align-self:center}
+.sl{flex:none;width:68px;height:68px;margin-right:-20px;padding:0;border:0;background:none;cursor:pointer;transform-origin:left center;transform:rotateY(-38deg) translateY(4px);transition:transform .18s,margin .18s;filter:drop-shadow(3px 2px 3px rgba(0,0,0,.6))}
+.sl img{width:100%;height:100%;object-fit:cover;display:block;border-radius:2px}
+.sl:hover,.sl:focus-visible,.sl.on{transform:rotateY(-6deg) translateY(-8px);margin-right:-4px;z-index:2}
+.sl.on{outline:2px solid var(--acc)}
+@media (max-width:760px){#bin{height:70px}.sl{width:52px;height:52px}}
 </style>
 </head>
 <body>
 <header>
   <img id="cov" alt="">
-  <div><h1 id="ttl">Vinilo 3D</h1><p id="sub">Conectá Spotify y poné un disco.</p></div>
+  <div><div class="kick">Disquería · sonando ahora</div><h1 id="ttl">Vinilo 3D</h1><p id="sub">Conectá Spotify y poné un disco.</p></div>
 </header>
 <div id="main"><div id="stage"><canvas id="c"></canvas><div id="status"></div></div><aside id="lyFull"><h2 id="lyH">Letra</h2><div id="lyBody"></div></aside></div>
+<section id="binWrap"><div id="binLabel">Pasaron por la bandeja</div><div id="bin"></div></section>
 <div class="bar">
   <div class="row">
     <button id="bLogin" class="main">Conectar Spotify</button>
@@ -131,7 +143,7 @@ const stage=$("stage"),ren=new T.WebGLRenderer({canvas:$("c"),antialias:true,alp
 ren.outputEncoding=T.sRGBEncoding;ren.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.1,100);
 scene.add(new T.AmbientLight(0xffffff,.75));
-const sun=new T.DirectionalLight(0xffffff,.9);sun.position.set(3,5,7);scene.add(sun);
+const sun=new T.DirectionalLight(0xffe0b0,.95);sun.position.set(3,5,7);scene.add(sun);
 const bk=new T.DirectionalLight(0xffffff,.4);bk.position.set(-3,-2,-6);scene.add(bk);
 const root=new T.Group(),spread=new T.Group();root.add(spread);scene.add(root);
 const edge=new T.MeshStandardMaterial({color:0x1b1815,roughness:.9});
@@ -268,7 +280,7 @@ async function poll(){
   playing=d.is_playing;$("bPlay").textContent=playing?"Pausar":"Reproducir";
   if(playing&&!out){out=true;$("bDisc").setAttribute("aria-pressed","true")}
   const it=d.item;baseP=d.progress_ms||0;baseT=performance.now();if(it.id!==curTrack){curTrack=it.id;loadLyrics(it)}$("cov").src=it.album.images[0]?it.album.images[0].url:"";
-  if(it.album.id!==curAlbum){curAlbum=it.album.id;st.artist=it.artists[0].name;st.album=it.album.name;st.img={};st.vinyl=null;refresh();loadDiscogs()}
+  if(it.album.id!==curAlbum){curAlbum=it.album.id;viewId=it.album.id;addHist(it);st.artist=it.artists[0].name;st.album=it.album.name;st.img={};st.vinyl=null;refresh();loadDiscogs()}
 }
 function webPlayer(){
   window.onSpotifyWebPlaybackSDKReady=()=>{
@@ -318,6 +330,25 @@ setInterval(()=>{
 },250);
 tog("bLy",()=>($("lyFull").hidden=!$("lyFull").hidden,!$("lyFull").hidden));
 renderLy();
+
+/* ---------- Bandeja de discos (historial) ---------- */
+let viewId=null,hist=[];
+try{hist=JSON.parse(localStorage.getItem("hist")||"[]")}catch(e){}
+function addHist(it){
+  const im=it.album.images||[],e={id:it.album.id,artist:it.artists[0].name,album:it.album.name,cover:(im[1]||im[0]||{}).url||""};
+  hist=[e,...hist.filter(x=>x.id!==e.id)].slice(0,24);
+  try{localStorage.setItem("hist",JSON.stringify(hist))}catch(_){}
+  renderBin()}
+function renderBin(){
+  const b=$("bin");b.textContent="";
+  if(!hist.length){const p=document.createElement("span");p.id="binEmpty";p.textContent="Todavía no sonó ningún disco. Poné música en Spotify y va a aparecer acá.";b.appendChild(p);return}
+  hist.forEach(e=>{
+    const s=document.createElement("button");s.className="sl"+(e.id===viewId?" on":"");
+    s.title=e.album+" · "+e.artist;s.setAttribute("aria-label",e.album+", "+e.artist);
+    const i=document.createElement("img");i.alt="";i.src=e.cover;s.appendChild(i);
+    s.onclick=()=>{viewId=e.id;st.artist=e.artist;st.album=e.album;st.img={};st.vinyl=null;refresh();loadDiscogs();renderBin()};
+    b.appendChild(s)})}
+renderBin();
 
 (async()=>{
   refresh();fit();loop();
